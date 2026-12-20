@@ -202,6 +202,7 @@ textarea.memo{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px
   <form class="sb" id="bdF">
     <input class="etitle" id="bName" placeholder="名前（例：れおくん）" maxlength="40" autocomplete="off">
     <div class="row"><span>誕生日</span><div class="dt"><select id="bM" aria-label="月"></select><select id="bD" aria-label="日"></select></div></div>
+    <div class="row"><span>ラベル</span><div class="cols" id="bCols"></div></div>
     <div class="row"><span>生まれ年</span><input class="yr" id="bY" inputmode="numeric" maxlength="4" placeholder="任意（例：2018）"></div>
     <div class="meta">生まれ年を入れると、カレンダーに年齢も表示されます。</div>
   </form>
@@ -246,10 +247,13 @@ const grid=$('#grid'),st=$('#sync');
 
 const sortEv=(a,b)=>((b.allDay?1:0)-(a.allDay?1:0))||String(a.start||'').localeCompare(String(b.start||''))||String(a.title).localeCompare(String(b.title));
 const bdays=new Map();
+const bkey=b=>b.name+'|'+(+b.month)+'|'+(+b.day);
+let bdLocal={};try{bdLocal=JSON.parse(lsGet('bdcolor')||'{}')||{}}catch(e){}
+const bdColorOf=b=>b.color||bdLocal[bkey(b)]||'rose';
 function setBd(list,cached){bdays.clear();for(const b of list||[])bdays.set(b.id,b);if(!cached)lsSet('bdcache',JSON.stringify(list||[]))}
 const leap=y=>(y%4===0&&y%100!==0)||y%400===0;
 const bdOf=(b,y)=>{let d=+b.day;if(+b.month===2&&d===29&&!leap(y))d=28;return y+'-'+pad(+b.month)+'-'+pad(d)};
-function bdEvents(){const out=[],y0=Math.min(vy,parse(sel).getFullYear())-1,y1=Math.max(vy,parse(sel).getFullYear())+1;for(const b of bdays.values())for(let y=y0;y<=y1;y++){const s=bdOf(b,y);if(b.year&&y<+b.year)continue;out.push({id:'bd_'+b.id+'_'+y,bd:b.id,title:'🎂'+b.name,date:s,endDate:s,allDay:true,color:'rose',age:b.year?y-b.year:null})}return out}
+function bdEvents(){const out=[],y0=Math.min(vy,parse(sel).getFullYear())-1,y1=Math.max(vy,parse(sel).getFullYear())+1;for(const b of bdays.values())for(let y=y0;y<=y1;y++){const s=bdOf(b,y);if(b.year&&y<+b.year)continue;out.push({id:'bd_'+b.id+'_'+y,bd:b.id,title:'🎂'+b.name,date:s,endDate:s,allDay:true,color:bdColorOf(b),age:b.year?y-b.year:null})}return out}
 const allEv=()=>[...events.values(),...bdEvents()];
 const eventsOn=s=>allEv().filter(e=>e.date<=s&&(e.endDate||e.date)>=s).sort(sortEv);
 const isSpan=e=>e.allDay||(e.endDate&&e.endDate!==e.date);
@@ -427,14 +431,17 @@ function refresh(){renderGrid();if($('#day').classList.contains('on'))renderDay(
 function renderBd(){
   const t0=parse(today);
   const list=[...bdays.values()].map(b=>{let y=t0.getFullYear(),s=bdOf(b,y);if(s<today){y++;s=bdOf(b,y)}return {b,days:Math.round((parse(s)-t0)/864e5),age:b.year?y-b.year:null}}).sort((a,c)=>a.days-c.days||String(a.b.name).localeCompare(String(c.b.name)));
-  $('#bdl').innerHTML=list.length?list.map(x=>`<li><button data-bd="${esc(x.b.id)}"><span class="cake">🎂</span><span class="tx"><b>${esc(x.b.name)}</b><small class="${x.days===0?'now':''}">${+x.b.month}月${+x.b.day}日 · ${x.days===0?'今日！':x.days===1?'明日':'あと'+x.days+'日'}</small></span>${x.age!=null?`<span class="age">${x.age}歳${x.days===0?'':'に'}</span>`:''}</button></li>`).join(''):'<li class="empty">まだ登録がありません<br>「＋ 追加」から登録できます</li>';
+  $('#bdl').innerHTML=list.length?list.map(x=>`<li><button data-bd="${esc(x.b.id)}"><span class="cake" style="background:${hex(bdColorOf(x.b))}2E">🎂</span><span class="tx"><b>${esc(x.b.name)}</b><small class="${x.days===0?'now':''}">${+x.b.month}月${+x.b.day}日 · ${x.days===0?'今日！':x.days===1?'明日':'あと'+x.days+'日'}</small></span>${x.age!=null?`<span class="age">${x.age}歳${x.days===0?'':'に'}</span>`:''}</button></li>`).join(''):'<li class="empty">まだ登録がありません<br>「＋ 追加」から登録できます</li>';
 }
 $('#bdl').onclick=e=>{const b=e.target.closest('button[data-bd]');if(b)openBd(b.dataset.bd)};
 $('#bdAdd').onclick=()=>openBd(null);
 $('#bM').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('');
 function fillDays(){const m=+$('#bM').value,max=[31,29,31,30,31,30,31,31,30,31,30,31][m-1],cur=+$('#bD').value||1;$('#bD').innerHTML=Array.from({length:max},(_,i)=>`<option value="${i+1}">${i+1}日</option>`).join('');$('#bD').value=Math.min(cur,max)}
 $('#bM').onchange=fillDays;
-let bdEditing=null;
+let bdEditing=null,bdColor='rose';
+$('#bCols').innerHTML=COLORS.map(([k,h,n])=>`<button type="button" data-c="${k}" style="background:${h};color:${h}" aria-label="${n}"></button>`).join('');
+const paintBd=()=>document.querySelectorAll('#bCols button').forEach(b=>b.classList.toggle('on',b.dataset.c===bdColor));
+$('#bCols').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;bdColor=b.dataset.c;paintBd()};
 function openBd(id){
   bdEditing=id;const b=id?bdays.get(id):null,d=parse(sel);
   $('#bdT').textContent=b?'誕生日を編集':'誕生日を追加';
@@ -442,13 +449,15 @@ function openBd(id){
   $('#bM').value=b?+b.month:d.getMonth()+1;$('#bD').value=b?+b.day:d.getDate();fillDays();$('#bD').value=b?+b.day:d.getDate();
   $('#bY').value=b&&b.year?b.year:'';
   $('#bDel').style.display=b?'':'none';
+  bdColor=b?bdColorOf(b):'rose';paintBd();
   show($('#bd'));if(!b)setTimeout(()=>$('#bName').focus(),230);
 }
 $('#bSave').onclick=()=>{
   const name=$('#bName').value.trim();if(!name){$('#bName').focus();notice('名前を入力してください');return}
   const y=$('#bY').value.trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
   if(y&&!/^(19|20)\d\d$/.test(y)){notice('生まれ年は西暦4桁で入力してください');return}
-  const b={id:bdEditing||'',name,month:+$('#bM').value,day:+$('#bD').value,year:y?+y:''};
+  const b={id:bdEditing||'',name,month:+$('#bM').value,day:+$('#bD').value,year:y?+y:'',color:bdColor};
+  bdLocal[bkey(b)]=bdColor;lsSet('bdcolor',JSON.stringify(bdLocal));
   const tmp=bdEditing||('tmp_'+Date.now());bdays.set(tmp,Object.assign({},b,{id:tmp}));hide($('#bd'));refresh();notice('保存しました');
   st.textContent='保存中…';st.className='sync';busy++;
   api({action:'bdSave',b}).then(j=>{busy--;setBd(j.birthdays);refresh();if(!busy){st.textContent='同期済み';st.className='sync ok'}}).catch(err=>{busy--;handleErr(err);load()});

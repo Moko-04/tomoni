@@ -334,7 +334,7 @@ $('#fab').onclick=()=>openEd(null,sel);
 
 /* ぱっと入力の読み取り */
 function quick(raw){
-  let s=String(raw).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/：/g,':').replace(/(?<![\d.])(\d{1,2})\.5(?!\d)/g,'$1:30');
+  let s=String(raw).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/：/g,':').replace(/(?<![\d.])([01]?\d|2[0-3])\.([0-5]\d)(?=\s*[-~〜～ー−])/g,'$1:$2').replace(/([-~〜～ー−]\s*)([01]?\d|2[0-3])\.([0-5]\d)(?![\d.])/g,'$1$2:$3').replace(/(?<![\d.])(\d{1,2})\.5(?!\d)/g,'$1:30');
   const f=(h,mm)=>{h=+h;mm=mm==='半'?30:(mm?+mm:0);return h>23||mm>59?'':pad(h)+':'+pad(mm)};
   const T='(?<![\\d.])(\\d{1,2})(?![\\d.])(?:(?::|時)(\\d{2}|半)?分?)?';
   let start='',end='',m=s.match(new RegExp(T+'\\s*[-~〜～ー−]\\s*(?:'+T+')?'));
